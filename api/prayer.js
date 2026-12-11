@@ -1022,6 +1022,20 @@ async function findChristmas(date) {
   return ferial(`${weekdayName(date)} DEPOIS DA EPIFANIA`);
 }
 
+// Formulários específicos de 24 e 25 de dezembro.
+async function findChristmasMass(date, mass) {
+  const day = date.getUTCDate();
+  if (date.getUTCMonth() !== 11 || (day !== 24 && day !== 25)) return null;
+  const selected = mass || (day === 24 ? "manha" : "dia");
+  if (selected === "manha") {
+    const buffer = await fetchPdf(URLS.ferial.advento);
+    return { buffer, pageIndex: await findPage(buffer, ["24 DE DEZEMBRO", "MISSA DA MANHA"]) };
+  }
+  const names = { vigilia: "MISSA DA VIGILIA", noite: "MISSA DA NOITE", aurora: "MISSA DA AURORA", dia: "MISSA DO DIA" };
+  const buffer = await fetchPdf(URLS.domingo[sundayCycle(date)].natal);
+  return { buffer, pageIndex: await findPage(buffer, ["NATAL DO SENHOR", names[selected]]) };
+}
+
 module.exports =
 async function handler(req, res) {
 
@@ -1052,14 +1066,16 @@ async function handler(req, res) {
       calendário brasileiro.
     */
 
-    const celebration =
-      await getBrazilianCelebration(
-        date
-      );
-
-
-    let result = await findChristmas(date);
-
+    const mass = req.query.mass;
+    const day = date.getUTCDate();
+    const isChristmas = date.getUTCMonth() === 11 && (day === 24 || day === 25);
+    const allowed = day === 24 ? ["manha", "vigilia", "noite"] : ["noite", "aurora", "dia"];
+    if (mass !== undefined && (!isChristmas || !allowed.includes(mass))) {
+      return res.status(400).json({ error: "Formulário de Missa inválido para esta data." });
+    }
+    let result = await findChristmasMass(date, mass);
+    if (!result) result = await findChristmas(date);
+    const celebration = result ? "Tempo do Natal ou Advento" : await getBrazilianCelebration(date);
 
     /*
       DOMINGO PRIMEIRO.
