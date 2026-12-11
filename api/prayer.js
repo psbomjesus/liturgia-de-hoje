@@ -709,6 +709,30 @@ async function findFerial(
     await fetchPdf(url);
 
 
+  // Advento: mapa das páginas do PDF local (índices a partir de zero).
+  // A primeira segunda-feira tem dois formulários; de 17 a 24,
+  // os formulários são próprios da data, não do dia da semana.
+  if (season === "advento") {
+    const day = date.getUTCDate();
+    const weekday = date.getUTCDay();
+    const advent = firstSundayOfAdvent(date.getUTCFullYear());
+    const week = Math.floor((date.getTime() - advent.getTime()) / 604800000) + 1;
+    let pageIndex = -1;
+
+    if (weekday !== 0 && date.getUTCMonth() === 11 && day >= 17 && day <= 24) {
+      pageIndex = 19 + day - 17;
+    } else if (weekday >= 1 && weekday <= 6) {
+      if (week === 1) {
+        pageIndex = weekday === 1 ? (sundayCycle(date) === "A" ? 2 : 1) : weekday + 1;
+      } else if (week === 2) {
+        pageIndex = 7 + weekday;
+      } else if (week === 3 && weekday <= 5) {
+        pageIndex = 13 + weekday;
+      }
+    }
+    return { buffer, pageIndex };
+  }
+
   const week =
     getWeekNumber(
       celebration
