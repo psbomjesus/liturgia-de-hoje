@@ -981,6 +981,47 @@ async function singlePagePdf(
    HANDLER
 ========================= */
 
+// Tempo do Natal no calendário brasileiro: datas e precedência.
+async function findChristmas(date) {
+  const year = date.getUTCFullYear();
+  const month = date.getUTCMonth();
+  const day = date.getUTCDate();
+  const weekday = date.getUTCDay();
+  const epiphany = new Date(Date.UTC(year, 0, 2, 12));
+  epiphany.setUTCDate(2 + (7 - epiphany.getUTCDay()) % 7);
+  const baptism = new Date(epiphany);
+  baptism.setUTCDate(epiphany.getUTCDate() + (epiphany.getUTCDate() >= 7 ? 1 : 7));
+  if (!(month === 11 && day >= 25) && !(month === 0 && date <= baptism)) return null;
+  const dominant = async (...patterns) => {
+    const buffer = await fetchPdf(URLS.domingo[sundayCycle(date)].natal);
+    const pages = await extractPages(buffer);
+    return { buffer, pageIndex: pages.findIndex(p => patterns.every(pattern => normalize(p).slice(0, 350).includes(normalize(pattern)))) };
+  };
+  const ferial = async (...patterns) => {
+    const buffer = await fetchPdf(URLS.ferial.natal);
+    const pages = await extractPages(buffer);
+    return { buffer, pageIndex: pages.findIndex(p => patterns.every(pattern => normalize(p).slice(0, 350).includes(normalize(pattern)))) };
+  };
+  if (month === 11) {
+    if (day === 25) return dominant("NATAL DO SENHOR", "MISSA DO DIA");
+    const christmas = new Date(Date.UTC(year, 11, 25, 12));
+    if (weekday === 0 || (christmas.getUTCDay() === 0 && day === 30)) return dominant("SAGRADA FAMILIA DE JESUS");
+    if (day <= 28) return findSantoral(date);
+    return ferial(`${day} DE DEZEMBRO`, "DIA DA OITAVA DO NATAL");
+  }
+  if (day === 1) return dominant("SANTA MARIA, MAE DE DEUS", "SOLENIDADE DE SANTA MARIA");
+  if (+date === +epiphany) return dominant("EPIFANIA DO SENHOR");
+  if (+date === +baptism) {
+    const buffer = await fetchPdf(URLS.domingo[sundayCycle(date)].natal);
+    let pageIndex = await findPage(buffer, ["BAPTISMO DO SENHOR"]);
+    if (pageIndex === -1) pageIndex = await findPage(buffer, ["BATISMO DO SENHOR"]);
+    return { buffer, pageIndex };
+  }
+  if (day === 2) return findSantoral(date);
+  if (date < epiphany) return ferial(`${day} DE JANEIRO`, "SE OCORRER ANTES DO DOMINGO DA EPIFANIA");
+  return ferial(`${weekdayName(date)} DEPOIS DA EPIFANIA`);
+}
+
 module.exports =
 async function handler(req, res) {
 
@@ -1017,7 +1058,7 @@ async function handler(req, res) {
       );
 
 
-    let result;
+    let result = await findChristmas(date);
 
 
     /*
@@ -1027,7 +1068,9 @@ async function handler(req, res) {
       substitui domingo.
     */
 
-    if (
+    if (result) {
+      // Formulário natalício já selecionado.
+    } else if (
       date.getUTCDay() === 0
     ) {
 
