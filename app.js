@@ -631,118 +631,56 @@ function renderLiturgia(date) {
 ========================= */
 
 function renderPrayer(date) {
-
-  const els =
-    getElements();
-
-
-  if (!els.pdfArea) {
-    return;
-  }
-
-
-  const iso =
-    isoDate(date);
-
-
-  els.pdfArea.innerHTML =
-    "";
-
-
+  const els = getElements();
+  if (!els.pdfArea) return;
+  const iso = isoDate(date);
+  els.pdfArea.innerHTML = "";
+  const day = date.getDate();
+  const christmas = date.getMonth() === 11 && (day === 24 || day === 25);
   if (els.prayerStatus) {
-
-    els.prayerStatus.innerHTML =
-      "<strong>Oração dos Fiéis do dia</strong><br>" +
-      "Formulário correspondente à celebração litúrgica desta data.";
-
+    els.prayerStatus.innerHTML = "<strong>Oração dos Fiéis do dia</strong><br>" +
+      (christmas ? "Selecione a Missa para visualizar as Preces correspondentes." : "Formulário correspondente à celebração litúrgica desta data.");
   }
-
-
-  const iframe =
-    document.createElement(
-      "iframe"
-    );
-
-
-  /*
-    Mantemos sem cache durante
-    esta fase de testes.
-  */
-
-  iframe.src =
-    "/api/prayer?date=" +
-    encodeURIComponent(iso) +
-    "&v=" +
-    Date.now();
-
-
-  iframe.title =
-    "Oração dos Fiéis";
-
-
-  iframe.loading =
-    "eager";
-
-
-  iframe.style.width =
-    "100%";
-
-
-  iframe.style.minHeight =
-    "760px";
-
-
-  iframe.style.border =
-    "1px solid #e9e0d5";
-
-
-  iframe.style.borderRadius =
-    "12px";
-
-
-  iframe.style.background =
-    "#ffffff";
-
-
-  els.pdfArea.appendChild(
-    iframe
-  );
-
-
-  const fallback =
-    document.createElement(
-      "p"
-    );
-
-
-  fallback.style.fontSize =
-    "13px";
-
-
-  fallback.style.color =
-    "#746d64";
-
-
-  fallback.style.lineHeight =
-    "1.5";
-
-
-  fallback.innerHTML =
-    'Se o visualizador não carregar, ' +
-    '<a href="/api/prayer?date=' +
-    encodeURIComponent(iso) +
-    '&v=' +
-    Date.now() +
-    '" target="_blank" rel="noopener">' +
-    'toque aqui para abrir a oração deste dia</a>.';
-
-
-  els.pdfArea.appendChild(
-    fallback
-  );
-
+  const iframe = document.createElement("iframe");
+  iframe.title = "Oração dos Fiéis";
+  iframe.loading = "eager";
+  Object.assign(iframe.style, {width:"100%", minHeight:"760px", border:"1px solid #e9e0d5", borderRadius:"12px", background:"#ffffff"});
+  const fallback = document.createElement("p");
+  Object.assign(fallback.style, {fontSize:"13px", color:"#746d64", lineHeight:"1.5"});
+  const link = document.createElement("a");
+  link.target = "_blank";
+  link.rel = "noopener";
+  link.textContent = "toque aqui para abrir a oração deste dia";
+  fallback.append("Se o visualizador não carregar, ", link, ".");
+  function load(mass) {
+    const url = "/api/prayer?date=" + encodeURIComponent(iso) + (mass ? "&mass=" + encodeURIComponent(mass) : "") + "&v=" + Date.now();
+    iframe.src = url;
+    link.href = url;
+  }
+  if (christmas) {
+    const label = document.createElement("label");
+    label.textContent = "Selecione a Missa";
+    label.htmlFor = "christmasMass";
+    label.style.display = "block";
+    const select = document.createElement("select");
+    select.id = "christmasMass";
+    Object.assign(select.style, {display:"block", width:"100%", boxSizing:"border-box", padding:"12px", margin:"8px 0 16px", border:"1px solid #e9e0d5", borderRadius:"12px", font:"inherit", background:"#fff", color:"#403a34"});
+    const options = day === 24 ? [["manha","Missa da manhã – Advento"],["vigilia","Missa da Vigília do Natal"],["noite","Missa da Noite – Natal"]] : [["noite","Missa da Noite"],["aurora","Missa da Aurora"],["dia","Missa do Dia"]];
+    for (const [value, text] of options) {
+      const option = document.createElement("option");
+      option.value = value;
+      option.textContent = text;
+      select.appendChild(option);
+    }
+    select.value = day === 24 ? "manha" : "dia";
+    select.addEventListener("change", () => load(select.value));
+    els.pdfArea.append(label, select);
+    load(select.value);
+  } else {
+    load("");
+  }
+  els.pdfArea.append(iframe, fallback);
 }
-
 
 
 /* =========================
